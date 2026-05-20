@@ -1,0 +1,6 @@
+{
+  "name": "Task Manager",
+  "description": "A secure, real-time personal task management application with user authentication, custom tags, priorities, dynamic filtering, and responsive design.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

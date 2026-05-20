@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "Task": {
+      "title": "Task",
+      "description": "Represents a task managed by a user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the task"
+        },
+        "userId": {
+          "type": "string",
+          "description": "The Firebase Auth UID of the task owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the task."
+        },
+        "description": {
+          "type": "string",
+          "description": "The detailed description of the task."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["todo", "in_progress", "completed"],
+          "description": "The workflow status of the task."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"],
+          "description": "The priority level."
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Optional due date or deadline."
+        },
+        "tags": {
+          "type": "array",
+          "description": "A set of labels or tags classifying the task."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the task was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the task was last updated."
+        }
+      },
+      "required": ["id", "userId", "title", "status", "priority", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public user profile properties.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The display name of the user."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "The URL of the user's avatar."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Date of initial account creation."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Collection of tasks. Only accessible by the owner of the task."
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Personal public profile info. Only editable by the user themselves, readable by verified users."
+    }
+  }
+}

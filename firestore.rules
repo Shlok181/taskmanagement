@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global Safety Net: Default Deny All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      // Mandating email verification for secure accounts
+      return isSignedIn() && (
+        request.auth.token.email_verified == true || 
+        request.auth.token.firebase.sign_in_provider == 'google.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Helpers ---
+
+    function isValidTask(data) {
+      return (
+        data.keys().hasAll(['id', 'userId', 'title', 'description', 'status', 'priority', 'tags', 'createdAt', 'updatedAt']) &&
+        data.keys().size() == 9 &&
+        isValidId(data.id) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.status is string && data.status in ['todo', 'in_progress', 'completed'] &&
+        data.priority is string && data.priority in ['low', 'medium', 'high'] &&
+        data.tags is list && data.tags.size() <= 10 &&
+        (data.tags.size() == 0 || data.tags[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return (
+        data.keys().hasAll(['userId', 'displayName', 'photoURL', 'createdAt']) &&
+        data.keys().size() == 4 &&
+        data.userId is string && data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.photoURL is string && data.photoURL.size() <= 1000 &&
+        data.createdAt is timestamp
+      );
+    }
+
+    // --- Match Rules ---
+
+    // Collection: Tasks
+    match /tasks/{taskId} {
+      // 3. Path Variable Hardening (ID poisoning guard) on single documents
+      allow get: if isVerified() && isValidId(taskId) && existing().userId == request.auth.uid;
+      
+      // 8. Secure List Queries (The Query Enforcer) - No blanket list reads
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+
+      allow create: if (
+        isVerified() &&
+        isValidId(taskId) &&
+        incoming().id == taskId &&
+        incoming().userId == request.auth.uid &&
+        isValidTask(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time
+      );
+
+      allow update: if (
+        isVerified() &&
+        isValidId(taskId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isValidTask(incoming()) &&
+        // 4. Tiered Identity Logic: restrict modified keys
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'status', 'priority', 'tags', 'updatedAt'])
+      );
+
+      allow delete: if isVerified() && isValidId(taskId) && existing().userId == request.auth.uid;
+    }
+
+    // Collection: User Profiles
+    match /users/{userId} {
+      allow read: if isVerified() && isValidId(userId);
+
+      allow create: if (
+        isVerified() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time
+      );
+
+      allow update: if (
+        isVerified() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidUserProfile(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL'])
+      );
+    }
+  }
+}
